@@ -67,9 +67,8 @@ export default function Footer() {
           <div>
             <h4 className="font-bold text-hyves-black mb-6">Resources</h4>
             <ul className="space-y-4">
-              <li><Link href="/policies#whistleblower" className="text-slate-500 text-sm hover:text-hyves-gold transition-colors">Whistleblower Policy</Link></li>
               <li><Link href="/policies#ims" className="text-slate-500 text-sm hover:text-hyves-gold transition-colors">IMS Policy</Link></li>
-              <li><Link href="/policies#information-security" className="text-slate-500 text-sm hover:text-hyves-gold transition-colors">Information Security Policy</Link></li>
+              <li><Link href="/policies#information-security-policy" className="text-slate-500 text-sm hover:text-hyves-gold transition-colors">Information Security Policy</Link></li>
               <li><Link href="/blog" className="text-slate-500 text-sm hover:text-hyves-gold transition-colors">Blog</Link></li>
             </ul>
           </div>

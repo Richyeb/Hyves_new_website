@@ -9,7 +9,7 @@ import { normalizeBlogImageUrl } from "@/lib/blog-images";
 
 const BLOGS_ENDPOINT = "https://hyves-backend.onrender.com/api/blogs";
 
-type BlogCategory = "blog" | "career" | "policies";
+type BlogCategory = "blog" | "career" | "policies" | "terms-of-service" | "privacy-policy" | "information-security-policy";
 type BlogStatus = "draft" | "published";
 
 interface BlogItem {
@@ -54,6 +54,9 @@ const categoryOptions: Array<{ value: BlogCategory; label: string; icon: React.E
   { value: "blog", label: "Blog", icon: FileText, description: "Company news, product updates, and thought leadership." },
   { value: "career", label: "Career", icon: Briefcase, description: "Hiring updates, role content, and culture stories." },
   { value: "policies", label: "Policies", icon: Shield, description: "Policy content managed through the unified backend." },
+  { value: "terms-of-service", label: "Terms of Service", icon: FileText, description: "Terms governing the use of our platform and services." },
+  { value: "privacy-policy", label: "Privacy Policy", icon: Shield, description: "How we handle and protect personal information." },
+  { value: "information-security-policy", label: "Information Security Policy", icon: Shield, description: "How we protect the confidentiality, integrity, and availability of information." },
 ];
 
 const getItemId = (item: BlogItem) => item._id || item.id || item.slug || item.title;
@@ -164,8 +167,8 @@ export default function BlogAdmin() {
     if (!formData.title.trim()) return "Title is required.";
     if (!formData.content.trim()) return "Content is required.";
     if (!formData.category) return "Category is required.";
-    if (!["blog", "career", "policies"].includes(formData.category)) {
-      return "Category must be one of: blog, career, policies.";
+    if (!categoryOptions.some((category) => category.value === formData.category)) {
+      return "Choose a valid category.";
     }
     return "";
   };
@@ -339,9 +342,10 @@ export default function BlogAdmin() {
                           onChange={(event) => setFormData({ ...formData, category: event.target.value as BlogCategory })}
                           className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-hyves-gold outline-none"
                         >
-                          <option value="blog">Blog</option>
-                          <option value="career">Career</option>
-                          <option value="policies">Policies</option>
+
+                          {categoryOptions.map((category) => (
+                            <option key={category.value} value={category.value}>{category.label}</option>
+                          ))}
                         </select>
                       </div>
                     </div>
