@@ -24,21 +24,16 @@ The production server listens on the port provided by the hosting platform, or `
 
 ## API Routes
 
-The previous Express API has been migrated to Next.js route handlers under `app/api`.
+The careers page uses the local Next.js route handlers under `src/app/api/roles`:
 
-- `GET/POST /api/posts`
-- `DELETE /api/posts/:id`
 - `GET/POST /api/roles`
 - `DELETE /api/roles/:id`
-- `GET/PUT /api/ims-policy`
-- `GET/PUT /api/whistleblower-policy`
-- `GET/PUT/POST /api/terms-of-service-policy`
-- `GET/PUT/POST /api/privacy-policy`
-- `POST /api/upload-team-image`
+
+Blog and policy content is loaded from the Hyves backend API.
 
 ## Data Persistence
 
-Blog posts, roles, and policy content are currently stored in local JSON files in the project root, with a temporary-directory fallback for read-only environments.
+Career roles are stored in `roles.json` at runtime, with a temporary-directory fallback for read-only environments. Blog and policy content is managed by the Hyves backend API.
 
 For production with multiple instances or serverless deployments, migrate this data to a managed database or object store so updates persist reliably across deployments.
 

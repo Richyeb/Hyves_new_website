@@ -2,20 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Loader2, Shield, AlertTriangle, Lock, Globe, Users } from "lucide-react";
+import { Loader2, Shield, Lock, Globe, Users } from "lucide-react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 
 const BLOGS_ENDPOINT = "https://hyves-backend.onrender.com/api/blogs";
-
-interface IMSPolicy {
-  commitment: string;
-  qualityObjectives: string[];
-  informationSecurity: string[];
-  healthSafety: string[];
-  compliance: string;
-  continuousImprovement: string[];
-}
 
 interface BlogPolicyItem {
   _id?: string;
@@ -24,25 +15,12 @@ interface BlogPolicyItem {
   slug?: string;
   content: string;
   excerpt?: string;
-  category: "blog" | "career" | "policies";
+  category: "blog" | "career" | "policies" | "terms-of-service" | "privacy-policy" | "information-security-policy";
   status?: "draft" | "published";
   createdAt?: string;
   updatedAt?: string;
   date?: string;
 }
-
-const defaultPolicy: IMSPolicy = {
-  commitment: "",
-  qualityObjectives: [],
-  informationSecurity: [],
-  healthSafety: [],
-  compliance: "",
-  continuousImprovement: []
-};
-
-const defaultWhistleblower = {
-  content: "",
-};
 
 const policies = [
   {
@@ -52,13 +30,7 @@ const policies = [
     icon: Shield,
   },
   {
-    id: "whistleblower",
-    title: "Whistleblower Policy",
-    description: "How to report concerns confidentially and without fear of retaliation.",
-    icon: AlertTriangle,
-  },
-  {
-    id: "information-security",
+    id: "information-security-policy",
     title: "Information Security Policy",
     description: "Protecting the confidentiality, integrity, and availability of information assets.",
     icon: Lock,
@@ -79,11 +51,10 @@ const policies = [
 
 export default function Policies() {
   const [selectedPolicy, setSelectedPolicy] = useState("ims");
-  const [imsPolicy, setImsPolicy] = useState<IMSPolicy>(defaultPolicy);
   const [backendPolicies, setBackendPolicies] = useState<BlogPolicyItem[]>([]);
-  const [whistleblowerContent, setWhistleblowerContent] = useState(defaultWhistleblower.content);
-  const [termsContent, setTermsContent] = useState("");
-  const [privacyContent, setPrivacyContent] = useState("");
+  const [termsPolicies, setTermsPolicies] = useState<BlogPolicyItem[]>([]);
+  const [privacyPolicies, setPrivacyPolicies] = useState<BlogPolicyItem[]>([]);
+  const [informationSecurityPolicies, setInformationSecurityPolicies] = useState<BlogPolicyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedPolicyIds, setExpandedPolicyIds] = useState<Record<string, boolean>>({});
 
@@ -103,42 +74,25 @@ export default function Policies() {
   const fetchPolicies = async () => {
     setLoading(true);
     try {
-      const [imsRes, wbRes, termsRes, privacyRes, backendBlogsRes] = await Promise.all([
-        fetch("/api/ims-policy"),
-        fetch("/api/whistleblower-policy"),
-        fetch("/api/terms-of-service-policy"),
-        fetch("/api/privacy-policy"),
-        fetch(BLOGS_ENDPOINT).catch(() => null)
-      ]);
-      const imsData = imsRes.ok ? await imsRes.json() : null;
-      const wbData = wbRes.ok ? await wbRes.json() : null;
-      const termsData = termsRes.ok ? await termsRes.json() : null;
-      const privacyData = privacyRes.ok ? await privacyRes.json() : null;
-      const backendBlogsData = backendBlogsRes?.ok ? await backendBlogsRes.json() : null;
+      const backendBlogsRes = await fetch(BLOGS_ENDPOINT);
+      if (!backendBlogsRes.ok) throw new Error("Unable to load policies.");
+      const backendBlogsData = await backendBlogsRes.json();
       const backendBlogs: BlogPolicyItem[] = Array.isArray(backendBlogsData)
         ? backendBlogsData
         : backendBlogsData?.blogs || backendBlogsData?.data || [];
 
-      // Accept and apply policy objects even if fields are empty.
-      if (imsData) {
-        setImsPolicy(imsData);
-      } else {
-        setImsPolicy(defaultPolicy);
-      }
-
-      if (wbData) {
-        setWhistleblowerContent(wbData.content ?? "");
-      } else {
-        setWhistleblowerContent(defaultWhistleblower.content);
-      }
-
-      setTermsContent(termsData?.content ?? "");
-      setPrivacyContent(privacyData?.content ?? "");
-      setBackendPolicies(
-        backendBlogs.filter((item) => item.category === "policies" && item.status !== "draft" && item.content),
-      );
+      const publishedPolicies = backendBlogs.filter((item) => item.status !== "draft" && item.content);
+      const byCategory = (category: BlogPolicyItem["category"]) => publishedPolicies.filter((item) => item.category === category);
+      setBackendPolicies(byCategory("policies"));
+      setTermsPolicies(byCategory("terms-of-service"));
+      setPrivacyPolicies(byCategory("privacy-policy"));
+      setInformationSecurityPolicies(byCategory("information-security-policy"));
     } catch (error) {
       console.error("Error loading policies:", error);
+      setBackendPolicies([]);
+      setTermsPolicies([]);
+      setPrivacyPolicies([]);
+      setInformationSecurityPolicies([]);
     } finally {
       setLoading(false);
     }
@@ -173,7 +127,7 @@ export default function Policies() {
 
   useEffect(() => {
     setExpandedPolicyIds({});
-  }, [backendPolicies, selectedPolicy]);
+  }, [backendPolicies, termsPolicies, privacyPolicies, informationSecurityPolicies, selectedPolicy]);
 
   const getPolicyItemId = (policy: BlogPolicyItem) => policy._id || policy.id || policy.slug || policy.title;
 
@@ -187,28 +141,29 @@ export default function Policies() {
       .slice(0, 280);
   };
 
-const markdownComponents = {
-    h1: ({node, ...props}: any) => <h1 className="text-2xl font-bold text-hyves-black mt-6 mb-4" {...props} />,
-    h2: ({node, ...props}: any) => <h2 className="text-xl font-bold text-hyves-black mt-5 mb-3" {...props} />,
-    h3: ({node, ...props}: any) => <h3 className="text-lg font-bold text-hyves-black mt-4 mb-2" {...props} />,
-    p: ({node, ...props}: any) => <p className="text-slate-600 leading-relaxed mb-4" {...props} />,
-    ul: ({node, ...props}: any) => <ul className="list-disc list-inside space-y-2 mb-4 text-slate-600" {...props} />,
-    ol: ({node, ...props}: any) => <ol className="list-decimal list-inside space-y-2 mb-4 text-slate-600" {...props} />,
-    li: ({node, ...props}: any) => <li className="text-slate-600" {...props} />,
-    strong: ({node, ...props}: any) => <strong className="font-bold text-hyves-black" {...props} />,
-    em: ({node, ...props}: any) => <em className="italic text-slate-600" {...props} />,
-    blockquote: ({node, ...props}: any) => <blockquote className="border-l-4 border-hyves-gold pl-4 italic text-slate-600 my-4" {...props} />,
-    code: ({node, inline, ...props}: any) => inline ? 
+  const markdownComponents = {
+    h1: ({ node, ...props }: any) => <h1 className="text-2xl font-bold text-hyves-black mt-6 mb-4" {...props} />,
+    h2: ({ node, ...props }: any) => <h2 className="text-xl font-bold text-hyves-black mt-5 mb-3" {...props} />,
+    h3: ({ node, ...props }: any) => <h3 className="text-lg font-bold text-hyves-black mt-4 mb-2" {...props} />,
+    p: ({ node, ...props }: any) => <p className="text-slate-600 leading-relaxed mb-4" {...props} />,
+    ul: ({ node, ...props }: any) => <ul className="list-disc list-inside space-y-2 mb-4 text-slate-600" {...props} />,
+    ol: ({ node, ...props }: any) => <ol className="list-decimal list-inside space-y-2 mb-4 text-slate-600" {...props} />,
+    li: ({ node, ...props }: any) => <li className="text-slate-600" {...props} />,
+    strong: ({ node, ...props }: any) => <strong className="font-bold text-hyves-black" {...props} />,
+    em: ({ node, ...props }: any) => <em className="italic text-slate-600" {...props} />,
+    blockquote: ({ node, ...props }: any) => <blockquote className="border-l-4 border-hyves-gold pl-4 italic text-slate-600 my-4" {...props} />,
+    code: ({ node, inline, ...props }: any) => inline ?
       <code className="bg-slate-100 rounded px-2 py-1 text-sm font-mono text-hyves-black" {...props} /> :
       <code className="bg-slate-100 rounded-lg p-4 block my-4 text-sm font-mono text-slate-600 overflow-auto" {...props} />,
   };
 
   const renderContent = () => {
     if (activePolicy.id === "ims") {
-      if (backendPolicies.length > 0) {
+      const imsPolicies = backendPolicies;
+      if (imsPolicies.length > 0) {
         return (
           <div className="space-y-6">
-            {backendPolicies.map((policy) => {
+            {imsPolicies.map((policy) => {
               const policyId = getPolicyItemId(policy);
               const preview = getPolicyPreview(policy);
               const isExpanded = expandedPolicyIds[policyId];
@@ -242,143 +197,63 @@ const markdownComponents = {
         );
       }
 
-      return (
-        <>
-          {imsPolicy.commitment ? (
-            <div className="prose prose-sm max-w-none mb-6">
-              <ReactMarkdown components={markdownComponents}>{imsPolicy.commitment}</ReactMarkdown>
-            </div>
-          ) : null}
-          <div className="grid gap-8 md:grid-cols-2">
-            {imsPolicy.qualityObjectives.length > 0 ? (
-              <div className="bg-slate-50 rounded-3xl p-6">
-                <h3 className="font-semibold text-hyves-black mb-4">Quality Objectives</h3>
-                <ul className="space-y-3 text-slate-600 list-disc list-inside">
-                  {imsPolicy.qualityObjectives.map((item) => (
-                    <li key={item}><ReactMarkdown components={markdownComponents}>{item}</ReactMarkdown></li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            {imsPolicy.informationSecurity.length > 0 ? (
-              <div className="bg-slate-50 rounded-3xl p-6">
-                <h3 className="font-semibold text-hyves-black mb-4">Information Security</h3>
-                <ul className="space-y-3 text-slate-600 list-disc list-inside">
-                  {imsPolicy.informationSecurity.map((item) => (
-                    <li key={item}><ReactMarkdown components={markdownComponents}>{item}</ReactMarkdown></li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-
-          <div className="grid gap-8 md:grid-cols-2 mt-8">
-            {imsPolicy.healthSafety.length > 0 ? (
-              <div className="bg-slate-50 rounded-3xl p-6">
-                <h3 className="font-semibold text-hyves-black mb-4">Health & Safety</h3>
-                <ul className="space-y-3 text-slate-600 list-disc list-inside">
-                  {imsPolicy.healthSafety.map((item) => (
-                    <li key={item}><ReactMarkdown components={markdownComponents}>{item}</ReactMarkdown></li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            {imsPolicy.continuousImprovement.length > 0 ? (
-              <div className="bg-slate-50 rounded-3xl p-6">
-                <h3 className="font-semibold text-hyves-black mb-4">Continuous Improvement</h3>
-                <ul className="space-y-3 text-slate-600 list-disc list-inside">
-                  {imsPolicy.continuousImprovement.map((item) => (
-                    <li key={item}><ReactMarkdown components={markdownComponents}>{item}</ReactMarkdown></li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-
-          {imsPolicy.compliance ? (
-            <div className="mt-8 bg-slate-50 rounded-3xl p-6">
-              <h3 className="font-semibold text-hyves-black mb-4">Compliance</h3>
-              <div className="prose prose-sm max-w-none">
-                <ReactMarkdown components={markdownComponents}>{imsPolicy.compliance}</ReactMarkdown>
-              </div>
-            </div>
-          ) : null}
-        </>
-      );
-    }
-
-    if (activePolicy.id === "whistleblower") {
-      return (
-        <div className="prose prose-sm max-w-none space-y-6">
-          {whistleblowerContent ? <ReactMarkdown components={markdownComponents}>{whistleblowerContent}</ReactMarkdown> : null}
-        </div>
-      );
+      return null;
     }
 
     if (activePolicy.id === "terms-of-service") {
-      return (
-        <div className="prose prose-sm max-w-none space-y-6">
-          {termsContent ? <ReactMarkdown components={markdownComponents}>{termsContent}</ReactMarkdown> : null}
-        </div>
-      );
+      return renderPolicyItems(termsPolicies);
     }
 
     if (activePolicy.id === "privacy-policy") {
-      return (
-        <div className="prose prose-sm max-w-none space-y-6">
-          {privacyContent ? <ReactMarkdown components={markdownComponents}>{privacyContent}</ReactMarkdown> : null}
-        </div>
-      );
+      return renderPolicyItems(privacyPolicies);
     }
 
-    if (activePolicy.id === "information-security") {
-      return (
-        <div className="space-y-6">
-          {imsPolicy.informationSecurity.length > 0 ? (
-            <div className="bg-slate-50 rounded-3xl p-6">
-              <h3 className="font-semibold text-hyves-black mb-4">Information Security Principles</h3>
-              <ul className="space-y-3 text-slate-600 list-disc list-inside">
-                {imsPolicy.informationSecurity.map((item) => (
-                  <li key={item}><ReactMarkdown components={markdownComponents}>{item}</ReactMarkdown></li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </div>
-      );
+    if (activePolicy.id === "information-security-policy") {
+      return renderPolicyItems(informationSecurityPolicies);
     }
 
     return null;
   };
 
+  const renderPolicyItems = (items: BlogPolicyItem[]) => (
+    <div className="space-y-6">
+      {items.map((policy) => (
+        <article key={getPolicyItemId(policy)} className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
+          <h3 className="text-2xl font-bold text-hyves-black mb-3">{policy.title}</h3>
+          <div className="prose prose-sm max-w-none">
+            <ReactMarkdown components={markdownComponents}>{policy.content}</ReactMarkdown>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+
   return (
     <div className="bg-hyves-bg min-h-screen">
-      <section className="pt-24 pb-12 lg:pt-28 lg:pb-16 relative overflow-hidden">
-        <div className="container mx-auto px-6 relative z-10">
+      <section className="pt-24 pb-8 sm:pb-12 lg:pt-28 lg:pb-16 relative overflow-hidden">
+        <div className="container mx-auto px-4 sm:px-6 relative z-10">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             className="max-w-4xl mx-auto text-center"
           >
-            <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-hyves-black mb-4 leading-tight">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-hyves-black mb-3 sm:mb-4 leading-tight">
               Company Policies
             </h1>
-            <p className="text-base text-slate-600 max-w-2xl mx-auto">
+            <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto">
               All of the company policies in one place for easy review and navigation.
             </p>
           </motion.div>
         </div>
       </section>
 
-      <section className="pb-20">
-        <div className="container mx-auto px-6">
-          <div className="grid gap-10 lg:grid-cols-[280px_1fr]">
-            <aside className="space-y-4">
-              <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 className="text-lg font-bold text-hyves-black mb-4">Policies</h2>
-                <nav className="space-y-2">
+      <section className="pb-12 sm:pb-20">
+        <div className="container mx-auto px-4 sm:px-6">
+          <div className="grid gap-4 sm:gap-8 lg:gap-10 lg:grid-cols-[280px_1fr]">
+            <aside className="space-y-4 min-w-0">
+              <div className="rounded-2xl sm:rounded-3xl border border-slate-200 bg-white p-3 sm:p-6 shadow-sm">
+                <h2 className="hidden lg:block text-lg font-bold text-hyves-black mb-4">Policies</h2>
+                <nav aria-label="Policy sections" className="grid grid-cols-2 gap-2 sm:grid-cols-2 md:grid-cols-4 lg:block lg:space-y-2">
                   {policies.map((policy) => {
                     const Icon = policy.icon;
                     const isActive = policy.id === activePolicy.id;
@@ -386,17 +261,16 @@ const markdownComponents = {
                       <Link
                         key={policy.id}
                         href={`/policies#${policy.id}`}
-                        className={`block rounded-2xl px-4 py-3 transition-all ${isActive ? "bg-hyves-gold/10 border border-hyves-gold text-hyves-black" : "border border-slate-200 bg-slate-50 text-slate-600 hover:border-hyves-gold/70 hover:bg-slate-100"}`}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2.5 text-left text-sm transition-all sm:px-3 lg:mb-2 lg:w-full lg:items-start lg:rounded-2xl lg:px-4 lg:py-3 ${isActive ? "border-hyves-gold bg-hyves-gold/10 text-hyves-black" : "border-slate-200 bg-slate-50 text-slate-600 hover:border-hyves-gold/70 hover:bg-slate-100"}`}
                         onClick={() => setSelectedPolicy(policy.id)}
                       >
-                        <div className="flex items-center gap-3">
-                          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-hyves-gold">
-                            <Icon className="w-5 h-5" />
-                          </span>
-                          <div>
-                            <p className="font-semibold">{policy.title}</p>
-                            <p className="text-xs text-slate-500">{policy.description}</p>
-                          </div>
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-hyves-gold lg:h-10 lg:w-10 lg:rounded-2xl lg:bg-slate-100">
+                          <Icon className="w-4 h-4 lg:w-5 lg:h-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="break-words font-semibold leading-tight">{policy.title}</p>
+                          <span className="hidden lg:block lg:mt-1 lg:text-xs lg:font-normal lg:leading-relaxed lg:text-slate-500">{policy.description}</span>
                         </div>
                       </Link>
                     );
@@ -405,23 +279,23 @@ const markdownComponents = {
               </div>
             </aside>
 
-            <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+            <div className="min-w-0 rounded-2xl sm:rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 lg:p-8 shadow-sm">
               {loading ? (
-                <div className="flex min-h-[320px] items-center justify-center">
+                <div className="flex min-h-[240px] sm:min-h-[320px] items-center justify-center">
                   <Loader2 className="w-8 h-8 text-hyves-gold animate-spin" />
                 </div>
               ) : (
                 <>
-                  <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-sm uppercase tracking-[0.24em] text-hyves-gold">Policy</p>
-                      <h2 className="text-3xl font-bold text-hyves-black mt-2">{activePolicy.title}</h2>
+                  <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm uppercase tracking-[0.2em] sm:tracking-[0.24em] text-hyves-gold">Policy</p>
+                      <h2 className="text-2xl sm:text-3xl font-bold text-hyves-black mt-1 sm:mt-2 break-words">{activePolicy.title}</h2>
                     </div>
-                    <div className="rounded-3xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                    <div className="rounded-2xl bg-slate-50 px-3 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm leading-relaxed text-slate-600 sm:max-w-sm">
                       {activePolicy.description}
                     </div>
                   </div>
-                  <div className="space-y-6">
+                  <div className="min-w-0 space-y-5 sm:space-y-6 [&_article]:min-w-0 [&_article]:p-4 sm:[&_article]:p-6 [&_article_h3]:text-xl sm:[&_article_h3]:text-2xl [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto">
                     {renderContent()}
                   </div>
                 </>
